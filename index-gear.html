@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Houston Family Gear Tracker</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #0f1117; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+  <script type="text/babel">
+const { useState, useEffect, useMemo } = React;
+
+// ─── CONFIG ───
+const FAMILY = [
+  { id:"brien", name:"Brien", age:35, role:"adult" },
+  { id:"rebecca", name:"Rebecca", age:35, role:"adult" },
+  { id:"orion", name:"Orion", age:10, role:"child" },
+  { id:"olivia", name:"Olivia", age:4, role:"child" },
+];
+const CATEGORIES = ["Backpack","Packed Clothes","Worn Clothes","Shelter","Sleep System","Cookware/Food Storage","Water & Filtration","Miscellaneous","Worn/Carried","Snow Gear","Electronics","Toiletry & Hygiene","First Aid & Repair","Climbing Gear","Food/Water/Snacks"];
+const SEASONS = ["3-Season","Winter","Summer","All Season"];
+const TRIP_TYPES = ["Day Hike","Overnight Backpack","Multi-Day Backpack","Winter/Alpine","Mountaineering","Family Car Camp","Technical Climbing","Casual Outing"];
+const PRIORITIES = ["Need Soon","Want","Someday","Research"];
+const ESSENTIALS_10 = [
+  { id:"navigation", name:"Navigation", desc:"Map, compass, GPS", ex:["Map","Compass","GPS","Garmin","Phone"] },
+  { id:"sun", name:"Sun Protection", desc:"Sunscreen, sunglasses, hat", ex:["Sunscreen","Sunglasses","Sun Hat","Buff"] },
+  { id:"insulation", name:"Insulation", desc:"Extra clothing layers", ex:["Puffy","Fleece","Rain Jacket","Base Layer","Beanie","Gloves","Mittens"] },
+  { id:"illumination", name:"Illumination", desc:"Headlamp + batteries", ex:["Head Lamp","Headlamp","Lantern","Battery"] },
+  { id:"firstaid", name:"First Aid", desc:"First aid kit + meds", ex:["First Aid","Medication","Tick"] },
+  { id:"fire", name:"Fire", desc:"Lighter, matches, starter", ex:["Lighter","Matches","Fire"] },
+  { id:"repair", name:"Repair Tools & Knife", desc:"Knife, tape, multi-tool", ex:["Knife","Tape","Repair","Multi-tool"] },
+  { id:"nutrition", name:"Nutrition", desc:"Extra food", ex:["Food","Snack","Bar","Trail Mix","Meal"] },
+  { id:"hydration", name:"Hydration", desc:"Water + purification", ex:["Water","Filter","Reservoir","Bottle","Tablet"] },
+  { id:"shelter", name:"Emergency Shelter", desc:"Tent, bivy, tarp", ex:["Tent","Bivy","Tarp","Shelter"] },
+];
+
+// ─── CLOTHING (researched weights in oz) ───
+function clothingSet(pid, name, sz) {
+  const W = {
+    "adult-m":  { puffy:14.8,rainJkt:10,rainPant:8,topBase:6,botBase:5,snowPant:20,compUnd:3,snowGlove:6,gloveLiner:2,sandal:12,hikeSock:2.5,sleepSock:2,fleece:12,beanie:2,ltBeanie:1.5,boot:44,sunglass:1.2,sock:2.5,shirt:6,short:7,und:3,pant:11,buff:1.3 },
+    "adult-f":  { puffy:12,rainJkt:8.5,rainPant:6.5,topBase:5,botBase:4,snowPant:16,compUnd:2.5,snowGlove:5,gloveLiner:1.5,sandal:8,hikeSock:2,sleepSock:2,fleece:10,beanie:2,ltBeanie:1.5,boot:36,sunglass:1.2,sock:2,shirt:5,short:6,und:2.5,pant:9,buff:1.3 },
+    "child-10": { puffy:8,rainJkt:6,rainPant:4.5,topBase:3.5,botBase:3,snowPant:12,compUnd:2,snowGlove:3.5,gloveLiner:1,sandal:6,hikeSock:1.5,sleepSock:1.5,fleece:7,beanie:1.5,ltBeanie:1,boot:26,sunglass:0.8,sock:1.5,shirt:3.5,short:4,und:1.5,pant:6,buff:1 },
+    "child-4":  { puffy:5,rainJkt:4,rainPant:3,topBase:2.5,botBase:2,snowPant:8,compUnd:1.5,snowGlove:2.5,gloveLiner:0.8,sandal:4,hikeSock:1,sleepSock:1,fleece:4.5,beanie:1,ltBeanie:0.8,boot:14,sunglass:0.5,sock:1,shirt:2.5,short:2.5,und:1,pant:4,buff:0.8 },
+  };
+  const w=W[sz], p=n=>`[${name}] ${n}`, b={owner:pid,consumable:false};
+  return [
+    {...b,name:p("Puffy Jacket"),category:"Packed Clothes",weight:w.puffy,season:"3-Season",description:"Down/synthetic insulation"},
+    {...b,name:p("Rain Jacket"),category:"Packed Clothes",weight:w.rainJkt,season:"All Season",description:"Waterproof shell"},
+    {...b,name:p("Rain Pants"),category:"Packed Clothes",weight:w.rainPant,season:"All Season",description:"Waterproof"},
+    {...b,name:p("Top Base Layer ×2"),category:"Packed Clothes",weight:+(w.topBase*2).toFixed(1),season:"All Season",description:"Merino/synthetic"},
+    {...b,name:p("Bottom Base Layer"),category:"Packed Clothes",weight:w.botBase,season:"All Season",description:""},
+    {...b,name:p("Snow Pants"),category:"Packed Clothes",weight:w.snowPant,season:"Winter",description:""},
+    {...b,name:p("Compression Underwear ×2"),category:"Packed Clothes",weight:+(w.compUnd*2).toFixed(1),season:"All Season",description:""},
+    {...b,name:p("Snow Gloves"),category:"Packed Clothes",weight:w.snowGlove,season:"Winter",description:""},
+    {...b,name:p("Glove Liners"),category:"Packed Clothes",weight:w.gloveLiner,season:"3-Season",description:""},
+    {...b,name:p("Camp Sandals"),category:"Packed Clothes",weight:w.sandal,season:"3-Season",description:""},
+    {...b,name:p("Extra Hiking Socks ×2"),category:"Packed Clothes",weight:+(w.hikeSock*2).toFixed(1),season:"All Season",description:""},
+    {...b,name:p("Sleeping Socks"),category:"Packed Clothes",weight:w.sleepSock,season:"All Season",description:""},
+    {...b,name:p("Fleece Pullover"),category:"Packed Clothes",weight:w.fleece,season:"All Season",description:"Mid layer"},
+    {...b,name:p("Beanie"),category:"Packed Clothes",weight:w.beanie,season:"All Season",description:""},
+    {...b,name:p("Light Beanie"),category:"Packed Clothes",weight:w.ltBeanie,season:"Summer",description:""},
+    {...b,name:p("Hiking Boots"),category:"Worn Clothes",weight:w.boot,season:"All Season",description:""},
+    {...b,name:p("Sunglasses"),category:"Worn Clothes",weight:w.sunglass,season:"All Season",description:"UV protection"},
+    {...b,name:p("Hiking Socks"),category:"Worn Clothes",weight:w.sock,season:"All Season",description:"Merino/synthetic"},
+    {...b,name:p("Hiking Shirt"),category:"Worn Clothes",weight:w.shirt,season:"All Season",description:"Synthetic/merino"},
+    {...b,name:p("Hiking Shorts"),category:"Worn Clothes",weight:w.short,season:"3-Season",description:""},
+    {...b,name:p("Underwear (worn)"),category:"Worn Clothes",weight:w.und,season:"All Season",description:""},
+    {...b,name:p("Hiking Pants"),category:"Worn Clothes",weight:w.pant,season:"All Season",description:""},
+    {...b,name:p("Buff/Gaiter"),category:"Worn Clothes",weight:w.buff,season:"All Season",description:"Sun/wind protection"},
+  ];
+}
+
+function buildDefaultGear() {
+  let id=1; const a=item=>({...item,id:id++});
+  const sh={owner:"shared",consumable:false}, shC={owner:"shared",consumable:true};
+  const equipment = [
+    {...sh,name:"Osprey Atmos 65L Pack",category:"Backpack",weight:90,season:"All Season",description:"Primary backpacking pack"},
+    {...sh,name:"Osprey Stratos 36L Pack",category:"Backpack",weight:52.8,season:"All Season",description:"Day pack"},
+    {...sh,name:"Osprey UL Raincover Large",category:"Backpack",weight:3,season:"All Season",description:""},
+    {...sh,name:"REI Half Dome SL 2+ w/ Footprint",category:"Shelter",weight:77,season:"3-Season",description:"Solo/Duo tent"},
+    {...sh,name:"Sleeping Bag (Brien — needs weight)",category:"Sleep System",weight:null,season:"3-Season",description:""},
+    {...sh,name:"Sea to Summit Ether Light XT Insulated Pad",category:"Sleep System",weight:25,season:"All Season",description:"Brien's pad"},
+    {...sh,name:"Pillow",category:"Sleep System",weight:null,season:"All Season",description:""},
+    {...sh,name:"REI Kindercamp Sleeping Pad",category:"Sleep System",weight:29,season:"All Season",description:"Orion's pad"},
+    {...sh,name:"Sleeping Bag (Orion — needs weight)",category:"Sleep System",weight:null,season:"3-Season",description:""},
+    {...sh,name:"JetBoil Stove",category:"Cookware/Food Storage",weight:null,season:"All Season",description:"Needs weight"},
+    {...sh,name:"TOAKS Titanium 750ml Pot",category:"Cookware/Food Storage",weight:3.6,season:"All Season",description:""},
+    {...shC,name:"IsoPro Fuel Canister",category:"Cookware/Food Storage",weight:7,season:"All Season",description:""},
+    {...sh,name:"MSR Universal Fuel Canister Stand",category:"Cookware/Food Storage",weight:1.2,season:"All Season",description:""},
+    {...sh,name:"Titanium Spork",category:"Cookware/Food Storage",weight:0.5,season:"All Season",description:""},
+    {...sh,name:"AeroPress Go Travel Coffee Press",category:"Cookware/Food Storage",weight:11.4,season:"All Season",description:"Incl. mug, lid, filters, stirrer, scoop — 8oz brew capacity"},
+    {owner:"brien",consumable:false,name:"[Brien] humangear GoBites Bio Uno Long Spork (Blue)",category:"Cookware/Food Storage",weight:0.67,season:"All Season",description:"Plant-based resin, 8.5in, lifetime warranty"},
+    {owner:"rebecca",consumable:false,name:"[Rebecca] humangear GoBites Bio Uno Long Spork (Purple)",category:"Cookware/Food Storage",weight:0.67,season:"All Season",description:"Plant-based resin, 8.5in, lifetime warranty"},
+    {owner:"orion",consumable:false,name:"[Orion] humangear GoBites Bio Uno Long Spork (Green)",category:"Cookware/Food Storage",weight:0.67,season:"All Season",description:"Plant-based resin, 8.5in, lifetime warranty"},
+    {owner:"olivia",consumable:false,name:"[Olivia] humangear GoBites Bio Uno Long Spork (Yellow)",category:"Cookware/Food Storage",weight:0.67,season:"All Season",description:"Plant-based resin, 8.5in, lifetime warranty"},
+    {...sh,name:"Sea to Summit X-Mug",category:"Cookware/Food Storage",weight:3,season:"All Season",description:""},
+    {...sh,name:"Sea to Summit Delta Bowl w/ Lid",category:"Cookware/Food Storage",weight:5,season:"All Season",description:""},
+    {...sh,name:"Ursack Major XL Bear Sack 15L",category:"Cookware/Food Storage",weight:8.8,season:"All Season",description:""},
+    {...sh,name:"LOKSAK OPSAK Odor-Proof 12×20 ×2",category:"Cookware/Food Storage",weight:1.6,season:"All Season",description:""},
+    {...sh,name:"Small Odor-Proof Bags",category:"Cookware/Food Storage",weight:0.2,season:"All Season",description:""},
+    {...sh,name:"Sawyer Squeeze Water Filter",category:"Water & Filtration",weight:3,season:"All Season",description:""},
+    {...sh,name:"Vecto 2L Water Container (Cnoc)",category:"Water & Filtration",weight:2.6,season:"All Season",description:""},
+    {...sh,name:"Osprey Hydraulics Reservoir 2L",category:"Water & Filtration",weight:7.5,season:"All Season",description:""},
+    {...sh,name:"Smart Water Bottle 1L ×2",category:"Water & Filtration",weight:0.4,season:"All Season",description:""},
+    {...sh,name:"Osprey UL Dry Sack ×2",category:"Miscellaneous",weight:2,season:"All Season",description:""},
+    {...sh,name:"REI Multi Towel Lite XL",category:"Miscellaneous",weight:6.4,season:"All Season",description:""},
+    {...sh,name:"Black Diamond Spot 350 Headlamp",category:"Miscellaneous",weight:3,season:"All Season",description:""},
+    {...sh,name:"Black Diamond Moji Lantern",category:"Miscellaneous",weight:3,season:"All Season",description:""},
+    {...sh,name:"Sharpie Marker",category:"Miscellaneous",weight:0.2,season:"All Season",description:""},
+    {...sh,name:"Keys",category:"Miscellaneous",weight:2,season:"All Season",description:""},
+    {...sh,name:"Wallet",category:"Miscellaneous",weight:1,season:"All Season",description:""},
+    {...sh,name:"Spyderco Knife",category:"Miscellaneous",weight:1,season:"All Season",description:""},
+    {...sh,name:"Thermarest Z Pad (Sit Pad)",category:"Miscellaneous",weight:2,season:"All Season",description:""},
+    {...sh,name:"Bear Spray",category:"Miscellaneous",weight:8.1,season:"All Season",description:""},
+    {...shC,name:"Hand Warmers ×2",category:"Miscellaneous",weight:2,season:"Winter",description:""},
+    {...sh,name:"AeroPro Vape Pen",category:"Miscellaneous",weight:1,season:"All Season",description:""},
+    {...shC,name:"Vape Cartridge ×2",category:"Miscellaneous",weight:1,season:"All Season",description:""},
+    {...sh,name:"Cascade Mountain Tech Trekking Poles",category:"Worn/Carried",weight:16,season:"All Season",description:""},
+    {...sh,name:"Ear Plugs",category:"Worn/Carried",weight:0.1,season:"All Season",description:""},
+    {...sh,name:"Night Mask",category:"Worn/Carried",weight:0.5,season:"All Season",description:""},
+    {...shC,name:"L-Theanine",category:"Worn/Carried",weight:0.3,season:"All Season",description:"Sleep aid"},
+    {...sh,name:"Insulated Mittens",category:"Snow Gear",weight:8,season:"Winter",description:""},
+    {...sh,name:"Warm Snow Socks ×2",category:"Snow Gear",weight:6,season:"Winter",description:""},
+    {...sh,name:"Mountaineer Boots",category:"Snow Gear",weight:null,season:"Winter",description:""},
+    {...sh,name:"Snow Leg Gaiters",category:"Snow Gear",weight:null,season:"Winter",description:""},
+    {...sh,name:"Kahtoola MICROspikes",category:"Snow Gear",weight:11,season:"Winter",description:""},
+    {...sh,name:"Crampons",category:"Snow Gear",weight:null,season:"Winter",description:""},
+    {...sh,name:"Ice Axe",category:"Snow Gear",weight:null,season:"Winter",description:""},
+    {...sh,name:"iPhone 12 Pro w/ Case",category:"Electronics",weight:8.2,season:"All Season",description:""},
+    {...sh,name:"DJI Osmo Mobile 3 Gimbal",category:"Electronics",weight:16,season:"All Season",description:""},
+    {...sh,name:"Anker 5200 Battery",category:"Electronics",weight:4.5,season:"All Season",description:""},
+    {...sh,name:"Samsung 5100 Battery",category:"Electronics",weight:5.5,season:"All Season",description:""},
+    {...sh,name:"Anker 26800 Battery",category:"Electronics",weight:17.5,season:"All Season",description:"Large — multi-day"},
+    {...sh,name:"Charging Cables Bag",category:"Electronics",weight:2,season:"All Season",description:""},
+    {...sh,name:"DSLR Camera",category:"Electronics",weight:null,season:"All Season",description:""},
+    {...shC,name:"Repel 100% Bug Repellent",category:"Toiletry & Hygiene",weight:3,season:"3-Season",description:""},
+    {...shC,name:"Mild Bug Repellent (<100%)",category:"Toiletry & Hygiene",weight:3,season:"3-Season",description:"Kids-safe"},
+    {...shC,name:"Lotion",category:"Toiletry & Hygiene",weight:3,season:"All Season",description:""},
+    {...shC,name:"Sunscreen (Travel)",category:"Toiletry & Hygiene",weight:3,season:"All Season",description:""},
+    {...shC,name:"Baby Wipes",category:"Toiletry & Hygiene",weight:3.5,season:"All Season",description:""},
+    {...shC,name:"Hand Sanitizer (Travel)",category:"Toiletry & Hygiene",weight:3,season:"All Season",description:""},
+    {...sh,name:"GSI Cathole Trowel",category:"Toiletry & Hygiene",weight:3,season:"All Season",description:""},
+    {...shC,name:"Toothbrush & Paste (Travel)",category:"Toiletry & Hygiene",weight:1.5,season:"All Season",description:""},
+    {...shC,name:"Tooth Pick",category:"Toiletry & Hygiene",weight:0.3,season:"All Season",description:""},
+    {...shC,name:"Doggie Bags",category:"Toiletry & Hygiene",weight:0.5,season:"All Season",description:""},
+    {...shC,name:"Medications (Ibuprofen, Tylenol, etc.)",category:"First Aid & Repair",weight:1,season:"All Season",description:""},
+    {...sh,name:"Bic Mini Lighter ×2",category:"First Aid & Repair",weight:1,season:"All Season",description:""},
+    {...sh,name:"TICK PATROL Tick Remover",category:"First Aid & Repair",weight:0.2,season:"3-Season",description:""},
+    {...sh,name:"HART Day Hike First Aid Kit",category:"First Aid & Repair",weight:3.5,season:"All Season",description:""},
+    {...sh,name:"La Sportiva Tarantulace Shoes",category:"Climbing Gear",weight:18.3,season:"3-Season",description:""},
+    {...sh,name:"Metolius Chalk Bag",category:"Climbing Gear",weight:1,season:"3-Season",description:""},
+    {...shC,name:"FrictionLabs Gorilla Grip Chalk",category:"Climbing Gear",weight:5,season:"3-Season",description:""},
+    {...shC,name:"Climbing Tape",category:"Climbing Gear",weight:3,season:"3-Season",description:""},
+    {...sh,name:"Black Diamond Momentum Harness",category:"Climbing Gear",weight:11,season:"3-Season",description:""},
+    {...shC,name:"Water (2L)",category:"Food/Water/Snacks",weight:70,season:"All Season",description:""},
+    {...shC,name:"Dehydrated Meals",category:"Food/Water/Snacks",weight:null,season:"All Season",description:""},
+    {...shC,name:"Coffee (Starbucks VIA)",category:"Food/Water/Snacks",weight:null,season:"All Season",description:""},
+    {...shC,name:"Powdered Creamer",category:"Food/Water/Snacks",weight:null,season:"All Season",description:""},
+    {...shC,name:"Nuun Caffeine Tablets",category:"Food/Water/Snacks",weight:null,season:"All Season",description:""},
+    {...shC,name:"Nuun Hydration Tablets",category:"Food/Water/Snacks",weight:null,season:"All Season",description:""},
+    {...shC,name:"Snacks (Cheez-Its, Trail Mix, Cliff Bar, M&Ms)",category:"Food/Water/Snacks",weight:null,season:"All Season",description:""},
+  ];
+  const clothes = [...clothingSet("brien","Brien","adult-m"),...clothingSet("rebecca","Rebecca","adult-f"),...clothingSet("orion","Orion","child-10"),...clothingSet("olivia","Olivia","child-4")];
+  return [...equipment,...clothes].map(a);
+}
+
+// ─── PERSISTENCE: tries window.storage (artifact), then localStorage (browser), with timeout ───
+const STORE_KEYS = { gear:"houston-gear-v10", trips:"houston-trips-v10", wish:"houston-wish-v10" };
+
+function withTimeout(promise, ms=2000) {
+  return Promise.race([
+    promise,
+    new Promise((_,reject) => setTimeout(()=>reject(new Error("timeout")), ms))
+  ]);
+}
+
+async function storageLoad(key) {
+  // Try window.storage first (artifact environment)
+  if (typeof window !== "undefined" && window.storage && typeof window.storage.get === "function") {
+    try {
+      const r = await withTimeout(window.storage.get(key));
+      if (r && r.value) return JSON.parse(r.value);
+    } catch {}
+  }
+  // Fallback to localStorage (normal browser / GitHub Pages)
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw) return JSON.parse(raw);
+  } catch {}
+  return null;
+}
+
+async function storageSave(key, val) {
+  const json = JSON.stringify(val);
+  let saved = false;
+  // Try window.storage
+  if (typeof window !== "undefined" && window.storage && typeof window.storage.set === "function") {
+    try { await withTimeout(window.storage.set(key, json)); saved = true; } catch {}
+  }
+  // Always also write to localStorage as backup
+  try { localStorage.setItem(key, json); saved = true; } catch {}
+  return saved;
+}
+
+// ─── STYLES ───
+const font="'Geist','SF Pro Display',-apple-system,system-ui,sans-serif";
+const mono="'Geist Mono','SF Mono','Fira Code',monospace";
+const c={bg:"#0f1117",card:"#181b24",cardH:"#1e222d",bdr:"#2a2e3a",acc:"#e8a44a",accBg:"rgba(232,164,74,0.08)",grn:"#4ade80",grnD:"#22633c",grnBg:"rgba(74,222,128,0.08)",red:"#f87171",redD:"#7f1d1d",redBg:"rgba(248,113,113,0.08)",blu:"#60a5fa",bluBg:"rgba(96,165,250,0.08)",pur:"#c084fc",purBg:"rgba(192,132,252,0.08)",txt:"#e4e7ef",dim:"#8b90a0",fnt:"#555a6e",snw:"#a5b4fc",snwBg:"rgba(165,180,252,0.06)",pk:"#f9a8d4",pkBg:"rgba(249,168,212,0.08)"};
+const bB={fontFamily:font,fontSize:13,fontWeight:600,border:"none",borderRadius:7,cursor:"pointer",padding:"8px 16px",transition:"all 0.15s ease"};
+const bP={...bB,background:c.acc,color:"#0f1117"};
+const bG={...bB,background:"transparent",color:c.dim,border:`1px solid ${c.bdr}`};
+const iS={fontFamily:font,fontSize:13,background:"#141720",color:c.txt,border:`1px solid ${c.bdr}`,borderRadius:7,padding:"8px 12px",outline:"none",width:"100%",boxSizing:"border-box"};
+const sS={...iS,cursor:"pointer"};
+const lS={fontSize:11,fontWeight:600,color:c.dim,textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:4,display:"block"};
+const tS=(bg,co)=>({fontSize:10,fontWeight:700,padding:"2px 8px",borderRadius:20,background:bg,color:co,display:"inline-block",letterSpacing:"0.03em",textTransform:"uppercase"});
+const cS={background:c.card,borderRadius:10,border:`1px solid ${c.bdr}`,padding:16,marginBottom:12};
+
+const Badge=({children,color:co=c.acc,bg=c.accBg})=><span style={tS(bg,co)}>{children}</span>;
+const Wt=({oz})=>{if(oz==null)return <span style={{color:c.fnt,fontSize:12,fontFamily:mono}}>—</span>;return <span style={{fontFamily:mono,fontSize:12}}><span style={{color:c.acc}}>{oz.toFixed(1)}</span><span style={{color:c.fnt}}> oz</span><span style={{color:c.fnt,marginLeft:4}}>({(oz/16).toFixed(1)}lb)</span></span>;};
+const ownerColors={shared:[c.blu,c.bluBg],brien:[c.grn,c.grnBg],rebecca:[c.pur,c.purBg],orion:[c.blu,c.bluBg],olivia:[c.pk,c.pkBg]};
+function OBadge({owner}){const f=FAMILY.find(x=>x.id===owner);const[co,bg]=ownerColors[owner]||[c.dim,"rgba(255,255,255,0.04)"];return <Badge color={co} bg={bg}>{f?.name||(owner==="shared"?"Shared":owner)}</Badge>;}
+function Tabs({tabs,active,onChange}){return <div style={{display:"flex",gap:2,background:"#141720",borderRadius:9,padding:3,marginBottom:20,flexWrap:"wrap"}}>{tabs.map(t=><button key={t.id} onClick={()=>onChange(t.id)} style={{...bB,flex:1,fontSize:12,padding:"10px 8px",minWidth:70,background:active===t.id?c.card:"transparent",color:active===t.id?c.acc:c.dim,borderRadius:7,border:"none"}}><span style={{marginRight:4}}>{t.icon}</span>{t.label}</button>)}</div>;}
+
+// ─── GEAR FORM (used for both add and edit) ───
+// FIX: receives initialData directly, no stale closure. Parent controls mount/unmount via key.
+function GearForm({initialData, onSave, onCancel, isEdit}) {
+  const [f, setF] = useState(() => {
+    if (initialData) return {...initialData, weight: initialData.weight ?? ""};
+    return {name:"",category:"Miscellaneous",weight:"",owner:"shared",season:"All Season",consumable:false,description:""};
+  });
+  const u = (k,v) => setF(p=>({...p,[k]:v}));
+  const save = () => {
+    if (!f.name.trim()) return;
+    const w = f.weight===""||f.weight==null ? null : parseFloat(f.weight);
+    onSave({...f, weight:w});
+  };
+  return <div style={{...cS,borderColor:c.acc,background:c.accBg,marginBottom:16}}>
+    <div style={{fontSize:14,fontWeight:700,marginBottom:12,color:c.acc}}>{isEdit?"Edit Gear":"Add New Gear"}</div>
+    <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:10}}>
+      <div style={{gridColumn:"1/-1"}}><label style={lS}>Item Name</label><input style={iS} value={f.name} onChange={e=>u("name",e.target.value)} placeholder="e.g. Osprey Exos 58L"/></div>
+      <div><label style={lS}>Category</label><select style={sS} value={f.category} onChange={e=>u("category",e.target.value)}>{CATEGORIES.map(x=><option key={x}>{x}</option>)}</select></div>
+      <div><label style={lS}>Weight (oz)</label><input style={iS} type="number" step="0.1" value={f.weight??""} onChange={e=>u("weight",e.target.value)} placeholder="Blank = unknown"/></div>
+      <div><label style={lS}>Owner</label><select style={sS} value={f.owner} onChange={e=>u("owner",e.target.value)}><option value="shared">Shared / Family</option>{FAMILY.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></div>
+      <div><label style={lS}>Season</label><select style={sS} value={f.season} onChange={e=>u("season",e.target.value)}>{SEASONS.map(x=><option key={x}>{x}</option>)}</select></div>
+      <div><label style={lS}>Consumable?</label><select style={sS} value={f.consumable?"yes":"no"} onChange={e=>u("consumable",e.target.value==="yes")}><option value="no">No</option><option value="yes">Yes</option></select></div>
+      <div><label style={lS}>Notes</label><input style={iS} value={f.description||""} onChange={e=>u("description",e.target.value)} placeholder="Optional"/></div>
+    </div>
+    <div style={{display:"flex",gap:8,marginTop:12}}><button style={bP} onClick={save}>{isEdit?"Save Changes":"Add to Library"}</button><button style={bG} onClick={onCancel}>Cancel</button></div>
+  </div>;
+}
+
+// ─── GEAR LIBRARY ───
+function GearLib({gear,setGear}) {
+  const [q,setQ]=useState(""); const [fc,setFc]=useState("All"); const [fo,setFo]=useState("All");
+  const [formMode, setFormMode] = useState(null); // null | "add" | gearId
+  const [formKey, setFormKey] = useState(0); // increment to force remount
+
+  const openForm = (mode) => { setFormMode(mode); setFormKey(k=>k+1); };
+  const closeForm = () => setFormMode(null);
+
+  const fil=useMemo(()=>gear.filter(g=>{
+    if(fc!=="All"&&g.category!==fc)return false;
+    if(fo!=="All"&&g.owner!==fo)return false;
+    if(q&&!g.name.toLowerCase().includes(q.toLowerCase())&&!(g.description||"").toLowerCase().includes(q.toLowerCase()))return false;
+    return true;
+  }),[gear,q,fc,fo]);
+  const grp=useMemo(()=>{const m={};fil.forEach(g=>{(m[g.category]=m[g.category]||[]).push(g);});return m;},[fil]);
+  const tw=useMemo(()=>{let k=0,u=0;fil.forEach(g=>{if(g.weight!=null)k+=g.weight;else u++;});return{k,u};},[fil]);
+  const mw=gear.filter(g=>g.weight==null).length;
+
+  function handleSave(data) {
+    if (formMode === "add") {
+      const mx = Math.max(0,...gear.map(g=>g.id));
+      setGear(prev=>[...prev,{...data, id:mx+1}]);
+    } else if (typeof formMode === "number") {
+      const editId = formMode;
+      setGear(prev=>prev.map(g=>g.id===editId?{...g,...data}:g));
+    }
+    closeForm();
+  }
+
+  return <div>
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16,flexWrap:"wrap",gap:8}}>
+      <div><h2 style={{margin:0,fontSize:20,fontWeight:700}}>Gear Library</h2><p style={{margin:"4px 0 0",fontSize:12,color:c.dim}}>{gear.length} items · <Wt oz={tw.k}/></p></div>
+      <button style={bP} onClick={()=>openForm("add")}>+ Add Gear</button>
+    </div>
+    {mw>0&&<div style={{...cS,background:c.redBg,borderColor:c.redD,padding:12,marginBottom:12}}><span style={{fontSize:12,color:c.red}}>⚠ {mw} items missing weights</span></div>}
+    <div style={{display:"flex",gap:8,marginBottom:16,flexWrap:"wrap"}}>
+      <input style={{...iS,flex:2,minWidth:160}} placeholder="Search gear..." value={q} onChange={e=>setQ(e.target.value)}/>
+      <select style={{...sS,flex:1,minWidth:130}} value={fc} onChange={e=>setFc(e.target.value)}><option value="All">All Categories</option>{CATEGORIES.map(x=><option key={x}>{x}</option>)}</select>
+      <select style={{...sS,flex:1,minWidth:120}} value={fo} onChange={e=>setFo(e.target.value)}><option value="All">All Owners</option><option value="shared">Shared</option>{FAMILY.map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select>
+    </div>
+    {/* Add form renders at the top */}
+    {formMode==="add" && <GearForm key={formKey} initialData={null} onSave={handleSave} onCancel={closeForm} isEdit={false}/>}
+    {Object.entries(grp).map(([cat,items])=><div key={cat} style={{marginBottom:16}}>
+      <div style={{fontSize:11,fontWeight:700,color:c.dim,textTransform:"uppercase",letterSpacing:"0.06em",padding:"8px 0 6px",borderBottom:`1px solid ${c.bdr}`,marginBottom:6}}>{cat} <span style={{color:c.fnt,fontWeight:400}}>({items.length})</span></div>
+      {items.map(g=><div key={g.id}>
+        <div style={{display:"flex",alignItems:"center",gap:8,padding:"7px 10px",borderRadius:7,marginBottom:2,transition:"background 0.1s",flexWrap:"wrap"}} onMouseEnter={e=>e.currentTarget.style.background=c.cardH} onMouseLeave={e=>e.currentTarget.style.background="transparent"}>
+          <div style={{flex:1,minWidth:140}}>
+            <div style={{fontSize:13,fontWeight:500}}>{g.name}{g.consumable&&<span style={{...tS(c.bluBg,c.blu),marginLeft:6,fontSize:9}}>consumable</span>}</div>
+            {g.description&&<div style={{fontSize:11,color:c.fnt,marginTop:1}}>{g.description}</div>}
+          </div>
+          <div style={{minWidth:70}}><OBadge owner={g.owner}/></div>
+          <div style={{minWidth:50}}><Badge color={g.season==="Winter"?c.snw:c.dim} bg={g.season==="Winter"?c.snwBg:"rgba(255,255,255,0.04)"}>{g.season}</Badge></div>
+          <div style={{minWidth:100,textAlign:"right"}}><Wt oz={g.weight}/></div>
+          <button style={{...bG,padding:"4px 10px",fontSize:11}} onClick={()=>{
+            const mx=Math.max(0,...gear.map(x=>x.id));
+            const dup={...g, id:mx+1, name:g.name+" (copy)", owner:"shared"};
+            setGear(p=>[...p,dup]);
+            openForm(dup.id);
+          }} title="Duplicate item">⧉</button>
+          <button style={{...bG,padding:"4px 10px",fontSize:11}} onClick={()=>openForm(g.id)}>Edit</button>
+          <button style={{...bG,padding:"4px 10px",fontSize:11,color:c.red,borderColor:c.redD}} onClick={()=>setGear(p=>p.filter(x=>x.id!==g.id))}>×</button>
+        </div>
+        {/* Edit form renders inline directly below the item */}
+        {formMode===g.id && <GearForm key={formKey} initialData={g} onSave={handleSave} onCancel={closeForm} isEdit={true}/>}
+      </div>)}
+    </div>)}
+    {Object.keys(grp).length===0&&<div style={{textAlign:"center",padding:40,color:c.dim}}>No gear matches filters.</div>}
+  </div>;
+}
+
+// ─── TRIP PLANNER ───
+function TripPlanner({gear,trips,setTrips}) {
+  const [at,setAt]=useState(null); const [showN,setShowN]=useState(false);
+  const trip=at!=null?trips.find(t=>t.id===at):null;
+  const cr=d=>{const id=Date.now();setTrips(p=>[...p,{id,...d,gearIds:[],created:new Date().toISOString()}]);setAt(id);setShowN(false);};
+  const up=u=>setTrips(p=>p.map(t=>t.id===u.id?u:t));
+  const del=id=>{setTrips(p=>p.filter(t=>t.id!==id));if(at===id)setAt(null);};
+  if(trip)return <TripDet trip={trip} gear={gear} onUp={up} onBack={()=>setAt(null)}/>;
+  return <div>
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}><h2 style={{margin:0,fontSize:20,fontWeight:700}}>Trip Plans</h2><button style={bP} onClick={()=>setShowN(true)}>+ New Trip</button></div>
+    {showN&&<TripForm onSave={cr} onCancel={()=>setShowN(false)}/>}
+    {trips.length===0&&!showN&&<div style={{...cS,textAlign:"center",padding:40}}><div style={{fontSize:28,marginBottom:8}}>⛰</div><div style={{color:c.dim}}>No trips yet.</div></div>}
+    {trips.map(t=><div key={t.id} style={{...cS,cursor:"pointer"}} onClick={()=>setAt(t.id)} onMouseEnter={e=>e.currentTarget.style.borderColor=c.acc} onMouseLeave={e=>e.currentTarget.style.borderColor=c.bdr}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start"}}>
+        <div><div style={{fontSize:16,fontWeight:700}}>{t.name}</div><div style={{fontSize:12,color:c.dim,marginTop:4}}>{t.location} · {t.duration} · {t.tripType}</div>{t.date&&<div style={{fontSize:11,color:c.fnt,marginTop:2}}>{t.date}</div>}</div>
+        <div style={{display:"flex",gap:6,alignItems:"center"}}><Badge>{(t.gearItems||t.gearIds||[]).length} items</Badge><button style={{...bG,padding:"4px 10px",fontSize:11,color:c.red,borderColor:c.redD}} onClick={e=>{e.stopPropagation();del(t.id);}}>Delete</button></div>
+      </div>
+    </div>)}
+  </div>;
+}
+
+function TripForm({onSave,onCancel,initial}) {
+  const [f,setF]=useState(initial||{name:"",location:"",date:"",duration:"Day Hike (4-8 hrs)",tripType:"Day Hike",season:"Summer",elevationGain:"",terrain:"Trail",groupNotes:"",participants:["brien","rebecca","orion","olivia"]});
+  const u=(k,v)=>setF(p=>({...p,[k]:v}));
+  const tP=id=>setF(p=>({...p,participants:p.participants.includes(id)?p.participants.filter(x=>x!==id):[...p.participants,id]}));
+  return <div style={{...cS,borderColor:c.acc,background:c.accBg,marginBottom:16}}>
+    <div style={{fontSize:14,fontWeight:700,marginBottom:12,color:c.acc}}>Trip Details</div>
+    <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:10}}>
+      <div style={{gridColumn:"1/-1"}}><label style={lS}>Trip Name</label><input style={iS} value={f.name} onChange={e=>u("name",e.target.value)} placeholder="e.g. Mt. Rainier Camp Muir"/></div>
+      <div><label style={lS}>Location</label><input style={iS} value={f.location} onChange={e=>u("location",e.target.value)} placeholder="e.g. Mt. Rainier NP"/></div>
+      <div><label style={lS}>Date</label><input style={iS} type="date" value={f.date} onChange={e=>u("date",e.target.value)}/></div>
+      <div><label style={lS}>Duration</label><select style={sS} value={f.duration} onChange={e=>u("duration",e.target.value)}><option>Day Hike (4-8 hrs)</option><option>Overnight (1 night)</option><option>Weekend (2 nights)</option><option>Multi-Day (3-5 nights)</option><option>Extended (5+ nights)</option></select></div>
+      <div><label style={lS}>Trip Type</label><select style={sS} value={f.tripType} onChange={e=>u("tripType",e.target.value)}>{TRIP_TYPES.map(t=><option key={t}>{t}</option>)}</select></div>
+      <div><label style={lS}>Season</label><select style={sS} value={f.season} onChange={e=>u("season",e.target.value)}><option>Spring</option><option>Summer</option><option>Fall</option><option>Winter</option></select></div>
+      <div><label style={lS}>Terrain</label><select style={sS} value={f.terrain} onChange={e=>u("terrain",e.target.value)}><option>Trail</option><option>Off-Trail</option><option>Mixed/Scrambling</option><option>Technical Climbing</option><option>Snow/Ice</option></select></div>
+      <div><label style={lS}>Elevation Gain</label><input style={iS} value={f.elevationGain} onChange={e=>u("elevationGain",e.target.value)} placeholder="e.g. 4,500 ft"/></div>
+      <div><label style={lS}>Group Notes</label><input style={iS} value={f.groupNotes} onChange={e=>u("groupNotes",e.target.value)} placeholder="Pace, shuttle, etc."/></div>
+      <div style={{gridColumn:"1/-1"}}><label style={lS}>Who's Going?</label><div style={{display:"flex",gap:8,marginTop:4,flexWrap:"wrap"}}>{FAMILY.map(fm=><button key={fm.id} onClick={()=>tP(fm.id)} style={{...bB,fontSize:12,padding:"6px 14px",background:f.participants.includes(fm.id)?c.acc:"transparent",color:f.participants.includes(fm.id)?"#0f1117":c.dim,border:`1px solid ${f.participants.includes(fm.id)?c.acc:c.bdr}`}}>{fm.name} ({fm.age})</button>)}</div></div>
+    </div>
+    <div style={{display:"flex",gap:8,marginTop:12}}><button style={bP} onClick={()=>{if(f.name.trim())onSave(f);}}>{initial?"Save Changes":"Create Trip"}</button><button style={bG} onClick={onCancel}>Cancel</button></div>
+  </div>;
+}
+
+function TripDet({trip,gear,onUp,onBack}) {
+  const [q,setQ]=useState(""); const [fc,setFc]=useState("All"); const [sd,setSd]=useState(false);
+  const [splitOpen,setSplitOpen]=useState(null); // gearId or null
+
+  // Migrate old format
+  const items = useMemo(()=>{
+    if (!trip.gearItems) return (trip.gearIds||[]).map(id=>({gearId:id, carrier:"unassigned", splitBetween:null}));
+    return trip.gearItems.map(i=>({splitBetween:null,...i}));
+  },[trip]);
+
+  const selIds = new Set(items.map(i=>i.gearId));
+  const sel = items.map(i=>({...i, gear:gear.find(g=>g.id===i.gearId)})).filter(i=>i.gear);
+  const avail = gear.filter(g=>!selIds.has(g.id)).filter(g=>{if(fc!=="All"&&g.category!==fc)return false;if(q&&!g.name.toLowerCase().includes(q.toLowerCase()))return false;return true;});
+
+  const updateItems = (newItems) => onUp({...trip, gearItems:newItems, gearIds:newItems.map(i=>i.gearId)});
+  const add = id => updateItems([...items,{gearId:id,carrier:"unassigned",splitBetween:null}]);
+  const rem = id => {updateItems(items.filter(i=>i.gearId!==id)); if(splitOpen===id)setSplitOpen(null);};
+  const assignCarrier = (gearId,carrier) => updateItems(items.map(i=>i.gearId===gearId?{...i,carrier,splitBetween:null}:i));
+  const setSplit = (gearId,people) => {
+    if(!people||people.length<2) {
+      updateItems(items.map(i=>i.gearId===gearId?{...i,splitBetween:null,carrier:people?.[0]||"unassigned"}:i));
+    } else {
+      updateItems(items.map(i=>i.gearId===gearId?{...i,splitBetween:people,carrier:"split"}:i));
+    }
+  };
+
+  const goingIds = trip.participants||FAMILY.map(f=>f.id);
+  const carrierOptions = [{id:"unassigned",name:"Unassigned"},...FAMILY.filter(f=>goingIds.includes(f.id))];
+  const goingMembers = FAMILY.filter(f=>goingIds.includes(f.id));
+
+  // Weight calculations
+  const wt = useMemo(()=>{
+    let b=0,cn=0,w=0,u=0;
+    sel.forEach(({gear:g})=>{
+      if(g.weight==null){u++;return;}
+      if(g.category==="Worn Clothes"||g.category==="Worn/Carried")w+=g.weight;
+      else if(g.consumable)cn+=g.weight;
+      else b+=g.weight;
+    });
+    return {b,cn,w,t:b+cn+w,u};
+  },[sel]);
+
+  // Per-person pack weights — accounts for splits
+  const packWeights = useMemo(()=>{
+    const pw={};
+    FAMILY.forEach(f=>{pw[f.id]={name:f.name,oz:0,items:0,unknown:0};});
+    pw["unassigned"]={name:"Unassigned",oz:0,items:0,unknown:0};
+    sel.forEach(({gear:g,carrier,splitBetween})=>{
+      if(splitBetween && splitBetween.length>=2) {
+        // Split evenly
+        const share = g.weight!=null ? g.weight/splitBetween.length : 0;
+        splitBetween.forEach(pid=>{
+          if(!pw[pid])pw[pid]={name:pid,oz:0,items:0,unknown:0};
+          pw[pid].items+=1/splitBetween.length; // fractional item count
+          if(g.weight!=null)pw[pid].oz+=share; else pw[pid].unknown++;
+        });
+      } else {
+        const k=carrier||"unassigned";
+        if(!pw[k])pw[k]={name:k,oz:0,items:0,unknown:0};
+        pw[k].items++;
+        if(g.weight!=null)pw[k].oz+=g.weight; else pw[k].unknown++;
+      }
+    });
+    return pw;
+  },[sel]);
+
+  const ess = useMemo(()=>ESSENTIALS_10.map(e=>{
+    const m=sel.filter(({gear:g})=>e.ex.some(x=>g.name.toLowerCase().includes(x.toLowerCase())||g.category.toLowerCase().includes(x.toLowerCase())));
+    return {...e,m:m.map(i=>i.gear),ok:m.length>0};
+  }),[sel]);
+  const ec=ess.filter(e=>e.ok).length;
+
+  return <div>
+    <button style={{...bG,marginBottom:12,fontSize:12}} onClick={onBack}>← All trips</button>
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:8,flexWrap:"wrap",gap:8}}>
+      <div>
+        <h2 style={{margin:0,fontSize:22,fontWeight:700}}>{trip.name}</h2>
+        <p style={{margin:"4px 0 0",fontSize:12,color:c.dim}}>{trip.location} · {trip.tripType} · {trip.duration} · {trip.season}</p>
+        {trip.date&&<p style={{margin:"2px 0 0",fontSize:11,color:c.fnt}}>{trip.date}</p>}
+        {trip.elevationGain&&<p style={{margin:"2px 0 0",fontSize:11,color:c.fnt}}>Elev: {trip.elevationGain} · {trip.terrain}</p>}
+        {trip.participants&&<p style={{margin:"4px 0 0",fontSize:12,color:c.dim}}>Going: {trip.participants.map(p=>FAMILY.find(f=>f.id===p)?.name||p).join(", ")}</p>}
+      </div>
+      <button style={bG} onClick={()=>setSd(!sd)}>{sd?"Hide":"Edit"} Details</button>
+    </div>
+    {sd&&<TripForm key={"edit-"+trip.id} initial={trip} onSave={u=>{onUp({...trip,...u});setSd(false);}} onCancel={()=>setSd(false)}/>}
+
+    {/* Total weight summary */}
+    <div style={{...cS,display:"grid",gridTemplateColumns:"repeat(5,1fr)",gap:8,padding:14}}>
+      {[{l:"Base",v:wt.b,co:c.acc},{l:"Consumable",v:wt.cn,co:c.blu},{l:"Worn",v:wt.w,co:c.grn},{l:"Total oz",v:wt.t,co:c.txt},{l:"Total lbs",v:+(wt.t/16).toFixed(1),co:c.acc}].map((w,i)=><div key={i} style={{textAlign:"center"}}><div style={{fontSize:10,fontWeight:600,color:c.dim,textTransform:"uppercase"}}>{w.l}</div><div style={{fontSize:18,fontWeight:700,color:w.co,fontFamily:mono,marginTop:2}}>{typeof w.v==="number"?w.v.toFixed(1):w.v}</div></div>)}
+    </div>
+    {wt.u>0&&<div style={{fontSize:11,color:c.red,marginTop:-8,marginBottom:12}}>⚠ {wt.u} items missing weights</div>}
+
+    {/* Per-person pack weight breakdown */}
+    {sel.length>0&&<div style={{...cS,padding:14}}>
+      <div style={{fontSize:14,fontWeight:700,marginBottom:10}}>Pack Weight by Person</div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(120px, 1fr))",gap:8}}>
+        {carrierOptions.filter(co=>packWeights[co.id]&&(packWeights[co.id].items>0||packWeights[co.id].oz>0)).map(co=>{
+          const pw=packWeights[co.id];
+          const itemCount=Math.ceil(pw.items);
+          const isOver = co.id!=="unassigned" && FAMILY.find(f=>f.id===co.id)?.role==="child" && pw.oz/16>20;
+          return <div key={co.id} style={{padding:10,borderRadius:7,background:co.id==="unassigned"?"rgba(251,191,36,0.06)":"rgba(255,255,255,0.03)",border:`1px solid ${co.id==="unassigned"?"rgba(251,191,36,0.2)":isOver?c.redD:c.bdr}`}}>
+            <div style={{fontSize:12,fontWeight:700,color:co.id==="unassigned"?"#fbbf24":c.txt}}>{co.name}</div>
+            <div style={{fontFamily:mono,fontSize:20,fontWeight:700,color:isOver?c.red:c.acc,marginTop:4}}>{(pw.oz/16).toFixed(1)}<span style={{fontSize:11,color:c.dim,fontWeight:400}}> lbs</span></div>
+            <div style={{fontSize:10,color:c.fnt}}>{itemCount} item{itemCount!==1?"s":""}{pw.unknown>0&&<span style={{color:c.red}}> · {pw.unknown} no wt</span>}</div>
+            {isOver&&<div style={{fontSize:10,color:c.red,marginTop:2}}>⚠ Over 20 lbs for child</div>}
+          </div>;
+        })}
+      </div>
+    </div>}
+
+    {/* 10 Essentials */}
+    <div style={{...cS,padding:14}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}><div style={{fontSize:14,fontWeight:700}}>10 Essentials <span style={{fontSize:12,color:ec===10?c.grn:c.red}}>{ec}/10</span></div>{ec===10&&<Badge color={c.grn} bg={c.grnBg}>ALL COVERED</Badge>}</div>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:6}}>{ess.map(e=><div key={e.id} style={{padding:"8px 10px",borderRadius:7,fontSize:12,background:e.ok?c.grnBg:c.redBg,border:`1px solid ${e.ok?c.grnD:c.redD}`}}><div style={{fontWeight:600,color:e.ok?c.grn:c.red}}>{e.ok?"✓":"✗"} {e.name}</div><div style={{fontSize:10,color:c.fnt,marginTop:2}}>{e.ok?e.m.map(g=>g.name).slice(0,3).join(", "):e.desc}</div></div>)}</div>
+    </div>
+
+    {/* Selected gear with carrier assignment + split */}
+    <div style={{marginTop:16}}><h3 style={{fontSize:14,fontWeight:700,marginBottom:8}}>Selected ({sel.length})</h3>
+      {sel.length===0?<div style={{color:c.dim,fontSize:12,padding:16,textAlign:"center"}}>Add gear below.</div>:
+      CATEGORIES.filter(cat=>sel.some(({gear:g})=>g.category===cat)).map(cat=><div key={cat} style={{marginBottom:10}}>
+        <div style={{fontSize:10,fontWeight:700,color:c.fnt,textTransform:"uppercase",letterSpacing:"0.06em",padding:"4px 0"}}>{cat}</div>
+        {sel.filter(({gear:g})=>g.category===cat).map(({gear:g,carrier,splitBetween})=>{
+          const isSplit = splitBetween && splitBetween.length>=2;
+          const splitNames = isSplit ? splitBetween.map(id=>FAMILY.find(f=>f.id===id)?.name||id).join(" + ") : null;
+          const perPersonOz = isSplit && g.weight!=null ? g.weight/splitBetween.length : null;
+
+          return <div key={g.id}>
+            <div style={{display:"flex",alignItems:"center",gap:6,padding:"5px 10px",borderRadius:6,fontSize:12,background:c.card,marginBottom:isSplit||splitOpen===g.id?0:2,flexWrap:"wrap"}}>
+              <span style={{flex:1,minWidth:100}}>{g.name}</span>
+              {isSplit ? (
+                <span style={{fontSize:10,color:c.pur,fontWeight:600,padding:"2px 8px",background:c.purBg,borderRadius:10}}>
+                  Split: {splitNames} ({perPersonOz!=null?perPersonOz.toFixed(1)+"oz ea":"—"})
+                </span>
+              ) : (
+                <select style={{...sS,width:"auto",minWidth:90,padding:"3px 6px",fontSize:11}} value={carrier||"unassigned"} onChange={e=>assignCarrier(g.id,e.target.value)}>
+                  {carrierOptions.map(co=><option key={co.id} value={co.id}>{co.name}</option>)}
+                </select>
+              )}
+              <Wt oz={g.weight}/>
+              <button style={{...bG,padding:"2px 8px",fontSize:10,color:c.pur,borderColor:"rgba(192,132,252,0.3)"}} onClick={()=>setSplitOpen(splitOpen===g.id?null:g.id)} title="Split weight between people">
+                {isSplit?"✎ Split":"÷ Split"}
+              </button>
+              <button style={{...bG,padding:"2px 8px",fontSize:10,color:c.red,borderColor:c.redD}} onClick={()=>rem(g.id)}>Remove</button>
+            </div>
+            {/* Inline split picker */}
+            {splitOpen===g.id&&<div style={{padding:"8px 12px",margin:"0 0 4px",background:"rgba(192,132,252,0.06)",border:`1px solid rgba(192,132,252,0.2)`,borderTop:"none",borderRadius:"0 0 6px 6px"}}>
+              <div style={{fontSize:11,fontWeight:600,color:c.pur,marginBottom:6}}>Split weight evenly between:</div>
+              <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+                {goingMembers.map(fm=>{
+                  const active = splitBetween?.includes(fm.id);
+                  return <button key={fm.id} onClick={()=>{
+                    let next = [...(splitBetween||[])];
+                    if(active) next=next.filter(x=>x!==fm.id);
+                    else next.push(fm.id);
+                    setSplit(g.id,next);
+                  }} style={{...bB,fontSize:11,padding:"4px 12px",background:active?c.pur:"transparent",color:active?"#0f1117":c.dim,border:`1px solid ${active?c.pur:c.bdr}`}}>
+                    {fm.name}
+                  </button>;
+                })}
+              </div>
+              {splitBetween && splitBetween.length>=2 && g.weight!=null && (
+                <div style={{fontSize:10,color:c.fnt,marginTop:6}}>
+                  {g.weight.toFixed(1)} oz ÷ {splitBetween.length} = {(g.weight/splitBetween.length).toFixed(1)} oz per person
+                </div>
+              )}
+              <div style={{display:"flex",gap:6,marginTop:6}}>
+                {isSplit&&<button style={{...bG,padding:"3px 10px",fontSize:10,color:c.red,borderColor:c.redD}} onClick={()=>{setSplit(g.id,null);setSplitOpen(null);}}>Clear Split</button>}
+                <button style={{...bG,padding:"3px 10px",fontSize:10}} onClick={()=>setSplitOpen(null)}>Done</button>
+              </div>
+            </div>}
+          </div>;
+        })}
+      </div>)}
+    </div>
+
+    {/* Add from library */}
+    <div style={{marginTop:20,borderTop:`1px solid ${c.bdr}`,paddingTop:16}}><h3 style={{fontSize:14,fontWeight:700,marginBottom:8}}>Add from Library</h3>
+      <div style={{display:"flex",gap:8,marginBottom:12}}><input style={{...iS,flex:2}} placeholder="Search..." value={q} onChange={e=>setQ(e.target.value)}/><select style={{...sS,flex:1}} value={fc} onChange={e=>setFc(e.target.value)}><option value="All">All Categories</option>{CATEGORIES.map(x=><option key={x}>{x}</option>)}</select></div>
+      <div style={{maxHeight:360,overflow:"auto"}}>{avail.map(g=><div key={g.id} style={{display:"flex",alignItems:"center",gap:8,padding:"5px 10px",borderRadius:6,fontSize:12,marginBottom:2,cursor:"pointer"}} onClick={()=>add(g.id)} onMouseEnter={e=>e.currentTarget.style.background=c.cardH} onMouseLeave={e=>e.currentTarget.style.background="transparent"}>
+        <span style={{color:c.grn,fontWeight:700,fontSize:14,width:20}}>+</span><span style={{flex:1}}>{g.name}</span><OBadge owner={g.owner}/><Wt oz={g.weight}/>
+      </div>)}{avail.length===0&&<div style={{color:c.dim,fontSize:12,padding:16,textAlign:"center"}}>All matching gear selected.</div>}</div>
+    </div>
+  </div>;
+}
+
+// ─── FAMILY ───
+function FamView({gear}){return <div><h2 style={{margin:"0 0 16px",fontSize:20,fontWeight:700}}>Family Gear Overview</h2>
+  <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
+    {[...FAMILY,{id:"shared",name:"Shared / Family",age:null,role:"shared"}].map(mb=>{
+      const items=gear.filter(g=>g.owner===mb.id);if(!items.length)return null;
+      const tot=items.reduce((s,g)=>s+(g.weight||0),0);const mis=items.filter(g=>g.weight==null).length;
+      const cats={};items.forEach(g=>{cats[g.category]=(cats[g.category]||0)+1;});
+      return <div key={mb.id} style={cS}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
+        <div><div style={{fontSize:16,fontWeight:700}}>{mb.name}</div>{mb.age!=null&&<div style={{fontSize:11,color:c.dim}}>Age {mb.age} · {mb.role}</div>}</div>
+        <div style={{textAlign:"right"}}><div style={{fontFamily:mono,fontSize:16,fontWeight:700,color:c.acc}}>{(tot/16).toFixed(1)} <span style={{fontSize:11,color:c.dim}}>lbs</span></div><div style={{fontSize:10,color:c.fnt}}>{items.length} items</div></div>
+      </div>{mis>0&&<div style={{fontSize:10,color:c.red,marginBottom:6}}>⚠ {mis} missing weights</div>}
+      <div style={{display:"flex",flexWrap:"wrap",gap:4}}>{Object.entries(cats).map(([cat,n])=><span key={cat} style={{fontSize:10,padding:"2px 6px",background:"rgba(255,255,255,0.04)",borderRadius:4,color:c.dim}}>{cat} ({n})</span>)}</div></div>;
+    })}
+  </div>
+</div>;}
+
+// ─── WISH LIST ───
+const priColors={"Need Soon":[c.red,c.redBg],"Want":[c.acc,c.accBg],"Someday":[c.blu,c.bluBg],"Research":[c.pur,c.purBg]};
+
+function WishForm({initialData, onSave, onCancel, isEdit}) {
+  const [f,setF]=useState(()=>{
+    if(initialData)return{...initialData,weight:initialData.weight??"",price:initialData.price??""};
+    return{name:"",category:"Miscellaneous",weight:"",price:"",url:"",notes:"",priority:"Want",season:"All Season"};
+  });
+  const u=(k,v)=>setF(p=>({...p,[k]:v}));
+  const save=()=>{
+    if(!f.name.trim())return;
+    const w=f.weight===""||f.weight==null?null:parseFloat(f.weight);
+    const p=f.price===""||f.price==null?null:parseFloat(f.price);
+    onSave({...f,weight:w,price:p});
+  };
+  return <div style={{...cS,borderColor:c.acc,background:c.accBg,marginBottom:16}}>
+    <div style={{fontSize:14,fontWeight:700,marginBottom:12,color:c.acc}}>{isEdit?"Edit Wish List Item":"Add to Wish List"}</div>
+    <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:10}}>
+      <div style={{gridColumn:"1/-1"}}><label style={lS}>Item Name</label><input style={iS} value={f.name} onChange={e=>u("name",e.target.value)} placeholder="e.g. Garmin InReach Mini 2"/></div>
+      <div><label style={lS}>Category</label><select style={sS} value={f.category} onChange={e=>u("category",e.target.value)}>{CATEGORIES.map(x=><option key={x}>{x}</option>)}</select></div>
+      <div><label style={lS}>Weight (oz)</label><input style={iS} type="number" step="0.1" value={f.weight??""} onChange={e=>u("weight",e.target.value)} placeholder="If known"/></div>
+      <div><label style={lS}>Priority</label><select style={sS} value={f.priority} onChange={e=>u("priority",e.target.value)}>{PRIORITIES.map(x=><option key={x}>{x}</option>)}</select></div>
+      <div><label style={lS}>Est. Price ($)</label><input style={iS} type="number" step="0.01" value={f.price??""} onChange={e=>u("price",e.target.value)} placeholder="Optional"/></div>
+      <div><label style={lS}>Season</label><select style={sS} value={f.season} onChange={e=>u("season",e.target.value)}>{SEASONS.map(x=><option key={x}>{x}</option>)}</select></div>
+      <div><label style={lS}>Link / URL</label><input style={iS} value={f.url||""} onChange={e=>u("url",e.target.value)} placeholder="REI, Amazon, etc."/></div>
+      <div style={{gridColumn:"1/-1"}}><label style={lS}>Notes</label><input style={iS} value={f.notes||""} onChange={e=>u("notes",e.target.value)} placeholder="Why you want it, alternatives, etc."/></div>
+    </div>
+    <div style={{display:"flex",gap:8,marginTop:12}}><button style={bP} onClick={save}>{isEdit?"Save Changes":"Add to Wish List"}</button><button style={bG} onClick={onCancel}>Cancel</button></div>
+  </div>;
+}
+
+function WishList({wishlist,setWishlist,gear,setGear}) {
+  const [formMode,setFormMode]=useState(null);
+  const [formKey,setFormKey]=useState(0);
+
+  const openForm=(mode)=>{setFormMode(mode);setFormKey(k=>k+1);};
+  const closeForm=()=>setFormMode(null);
+
+  function handleSave(data){
+    if(formMode==="add"){
+      const mx=wishlist.length?Math.max(...wishlist.map(w=>w.id)):0;
+      setWishlist(prev=>[...prev,{...data,id:mx+1}]);
+    } else if(typeof formMode==="number"){
+      const editId=formMode;
+      setWishlist(prev=>prev.map(w=>w.id===editId?{...w,...data}:w));
+    }
+    closeForm();
+  }
+
+  const deleteItem=id=>setWishlist(p=>p.filter(w=>w.id!==id));
+  const moveToLibrary=item=>{
+    const mx=gear.length?Math.max(...gear.map(g=>g.id)):0;
+    setGear(p=>[...p,{id:mx+1,name:item.name,category:item.category,weight:item.weight,owner:"shared",season:item.season||"All Season",consumable:false,description:item.notes||""}]);
+    deleteItem(item.id);
+  };
+
+  const grouped={};PRIORITIES.forEach(p=>{grouped[p]=wishlist.filter(w=>w.priority===p);});
+
+  return <div>
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
+      <div><h2 style={{margin:0,fontSize:20,fontWeight:700}}>Wish List / Future Purchases</h2><p style={{margin:"4px 0 0",fontSize:12,color:c.dim}}>{wishlist.length} items to acquire{wishlist.some(w=>w.price)&&<span style={{marginLeft:6,color:c.grn}}>· Est. total: ${wishlist.reduce((s,w)=>s+(w.price||0),0).toFixed(0)}</span>}</p></div>
+      <button style={bP} onClick={()=>openForm("add")}>+ Add Item</button>
+    </div>
+    {formMode==="add"&&<WishForm key={formKey} initialData={null} onSave={handleSave} onCancel={closeForm} isEdit={false}/>}
+    {wishlist.length===0&&formMode==null&&<div style={{...cS,textAlign:"center",padding:40}}><div style={{fontSize:28,marginBottom:8}}>🛒</div><div style={{color:c.dim}}>No wish list items yet. Add gear you want or need to buy.</div></div>}
+    {PRIORITIES.map(pri=>{
+      const items=grouped[pri];if(!items||!items.length)return null;
+      const[co,bg]=priColors[pri];
+      return <div key={pri} style={{marginBottom:16}}>
+        <div style={{fontSize:11,fontWeight:700,color:co,textTransform:"uppercase",letterSpacing:"0.06em",padding:"8px 0 6px",borderBottom:`1px solid ${c.bdr}`,marginBottom:6}}>{pri} <span style={{color:c.fnt,fontWeight:400}}>({items.length})</span></div>
+        {items.map(w=><div key={w.id}>
+          <div style={{display:"flex",alignItems:"center",gap:8,padding:"7px 10px",borderRadius:7,marginBottom:2,transition:"background 0.1s",flexWrap:"wrap"}} onMouseEnter={e=>e.currentTarget.style.background=c.cardH} onMouseLeave={e=>e.currentTarget.style.background="transparent"}>
+            <div style={{flex:1,minWidth:140}}>
+              <div style={{fontSize:13,fontWeight:500}}>{w.name}</div>
+              <div style={{fontSize:11,color:c.fnt,marginTop:1}}>
+                {w.category&&<span>{w.category}</span>}
+                {w.price!=null&&<span style={{marginLeft:8,color:c.grn}}>${w.price}</span>}
+                {w.url&&<span style={{marginLeft:8}}><a href={w.url} target="_blank" rel="noopener" style={{color:c.blu,fontSize:11,textDecoration:"none"}}>Link ↗</a></span>}
+              </div>
+              {w.notes&&<div style={{fontSize:11,color:c.fnt,marginTop:1}}>{w.notes}</div>}
+            </div>
+            {w.weight!=null&&<Wt oz={w.weight}/>}
+            <button style={{...bG,padding:"4px 10px",fontSize:11,color:c.grn,borderColor:c.grnD}} onClick={()=>moveToLibrary(w)} title="Move to gear library">✓ Purchased</button>
+            <button style={{...bG,padding:"4px 10px",fontSize:11}} onClick={()=>openForm(w.id)}>Edit</button>
+            <button style={{...bG,padding:"4px 10px",fontSize:11,color:c.red,borderColor:c.redD}} onClick={()=>deleteItem(w.id)}>×</button>
+          </div>
+          {formMode===w.id&&<WishForm key={formKey} initialData={w} onSave={handleSave} onCancel={closeForm} isEdit={true}/>}
+        </div>)}
+      </div>;
+    })}
+  </div>;
+}
+
+// ─── MAIN APP ───
+function SaveIndicator({status}) {
+  const colors = {saved:[c.grn,"✓ Saved"],saving:[c.acc,"Saving..."],error:[c.red,"Save failed"],"no-storage":[c.red,"⚠ Storage unavailable — use Backup"],loading:[c.dim,"Loading..."]};
+  const [col,label] = colors[status]||colors.saved;
+  return <span style={{fontSize:10,color:col,display:"inline-flex",alignItems:"center",gap:4}}>
+    <span style={{width:6,height:6,borderRadius:3,background:col,display:"inline-block",flexShrink:0}}></span>{label}
+  </span>;
+}
+
+function BackupRestore({gear,trips,wishlist,onRestore}) {
+  const [showPanel,setShowPanel]=useState(false);
+  const [importErr,setImportErr]=useState(null);
+
+  const exportData=()=>{
+    const data=JSON.stringify({gear,trips,wishlist,exported:new Date().toISOString(),version:9},null,2);
+    const blob=new Blob([data],{type:"application/json"});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement("a");
+    a.href=url; a.download=`houston-gear-backup-${new Date().toISOString().slice(0,10)}.json`;
+    a.click(); URL.revokeObjectURL(url);
+  };
+
+  const handleImport=(e)=>{
+    const file=e.target.files?.[0];
+    if(!file)return;
+    setImportErr(null);
+    const reader=new FileReader();
+    reader.onload=(ev)=>{
+      try {
+        const data=JSON.parse(ev.target.result);
+        if(!data.gear||!Array.isArray(data.gear)){setImportErr("Invalid backup file — missing gear array.");return;}
+        if(confirm(`Import ${data.gear.length} gear items, ${(data.trips||[]).length} trips, and ${(data.wishlist||[]).length} wish list items? This will replace all current data.`)){
+          onRestore(data);
+        }
+      } catch(err){setImportErr("Could not parse file: "+err.message);}
+    };
+    reader.readAsText(file);
+    e.target.value="";
+  };
+
+  if(!showPanel) return <button style={{...bG,padding:"2px 10px",fontSize:10}} onClick={()=>setShowPanel(true)}>Backup / Restore</button>;
+
+  return <div style={{...cS,marginTop:8,padding:12}}>
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
+      <span style={{fontSize:12,fontWeight:700,color:c.acc}}>Backup & Restore</span>
+      <button style={{...bG,padding:"2px 8px",fontSize:10}} onClick={()=>setShowPanel(false)}>Close</button>
+    </div>
+    <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}>
+      <button style={{...bP,padding:"6px 14px",fontSize:12}} onClick={exportData}>⬇ Download Backup JSON</button>
+      <label style={{...bG,padding:"6px 14px",fontSize:12,cursor:"pointer",display:"inline-block"}}>
+        ⬆ Import Backup
+        <input type="file" accept=".json" onChange={handleImport} style={{display:"none"}}/>
+      </label>
+    </div>
+    {importErr&&<div style={{fontSize:11,color:c.red,marginTop:6}}>{importErr}</div>}
+    <div style={{fontSize:10,color:c.fnt,marginTop:8}}>
+      Export downloads a JSON file with all your gear, trips, and wish list. Import replaces everything with the backup file contents. Keep a backup before I push app updates.
+    </div>
+  </div>;
+}
+
+function App() {
+  const [gear,setGear]=useState(null);
+  const [trips,setTrips]=useState(null);
+  const [wishlist,setWishlist]=useState(null);
+  const [tab,setTab]=useState("library");
+  const [loaded,setLoaded]=useState(false);
+  const [saveStatus,setSaveStatus]=useState("loading");
+  const [lastSaved,setLastSaved]=useState(null);
+  const [saveCount,setSaveCount]=useState(0);
+
+  // Load on mount with timeout — never hangs
+  useEffect(()=>{
+    let dead=false;
+    (async()=>{
+      const g = await storageLoad(STORE_KEYS.gear);
+      const t = await storageLoad(STORE_KEYS.trips);
+      const w = await storageLoad(STORE_KEYS.wish);
+      if(dead)return;
+      setGear(g || buildDefaultGear());
+      setTrips(t || []);
+      setWishlist(w || []);
+      setLoaded(true);
+      setSaveStatus("saved");
+    })();
+    // Safety: if storage hangs for >3s, load defaults anyway
+    const fallback = setTimeout(()=>{
+      if(!dead && !loaded){
+        setGear(prev=>prev||buildDefaultGear());
+        setTrips(prev=>prev||[]);
+        setWishlist(prev=>prev||[]);
+        setLoaded(true);
+        setSaveStatus("no-storage");
+      }
+    },3000);
+    return ()=>{dead=true;clearTimeout(fallback);};
+  },[]);
+
+  // Save after every change — debounced 500ms so rapid edits don't spam
+  useEffect(()=>{
+    if(!loaded || gear==null) return;
+    setSaveStatus("saving");
+    const timer = setTimeout(()=>{
+      (async()=>{
+        const results = await Promise.all([
+          storageSave(STORE_KEYS.gear, gear),
+          storageSave(STORE_KEYS.trips, trips),
+          storageSave(STORE_KEYS.wish, wishlist),
+        ]);
+        const ok = results.some(r=>r===true);
+        setSaveStatus(ok?"saved":"no-storage");
+        if(ok){setLastSaved(new Date());setSaveCount(c=>c+1);}
+      })();
+    },500);
+    return ()=>clearTimeout(timer);
+  },[gear,trips,wishlist,loaded]);
+
+  const handleRestore=(data)=>{
+    setGear(data.gear);
+    setTrips(data.trips||[]);
+    setWishlist(data.wishlist||[]);
+  };
+
+  if(!loaded || gear==null) return <div style={{fontFamily:font,color:c.dim,background:c.bg,minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center"}}>
+    <div style={{textAlign:"center"}}><div style={{fontSize:24,marginBottom:8}}>⛺</div><div>Loading gear data...</div></div>
+  </div>;
+
+  return <div style={{fontFamily:font,color:c.txt,background:c.bg,minHeight:"100vh",padding:"20px 24px",maxWidth:960,margin:"0 auto",boxSizing:"border-box"}}>
+    <div style={{marginBottom:20}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+        <h1 style={{margin:0,fontSize:24,fontWeight:800,letterSpacing:"-0.02em"}}><span style={{color:c.acc}}>Houston</span> Family Gear Tracker</h1>
+        <SaveIndicator status={saveStatus}/>
+      </div>
+      <p style={{margin:"4px 0 0",fontSize:12,color:c.dim}}>
+        {gear.length} items · {trips.length} trip{trips.length!==1?"s":""}
+        {wishlist.length>0&&<span style={{color:c.acc,marginLeft:4}}>· {wishlist.length} on wish list</span>}
+        {lastSaved&&<span style={{marginLeft:8,color:c.fnt}}>· saved {lastSaved.toLocaleTimeString()}</span>}
+      </p>
+    </div>
+    <Tabs tabs={[{id:"library",label:"Gear Library",icon:"⛺"},{id:"trips",label:"Trip Planner",icon:"🗺"},{id:"family",label:"Family",icon:"👨‍👩‍👧‍👦"},{id:"wish",label:"Wish List",icon:"🛒"}]} active={tab} onChange={setTab}/>
+    {tab==="library"&&<GearLib gear={gear} setGear={setGear}/>}
+    {tab==="trips"&&<TripPlanner gear={gear} trips={trips} setTrips={setTrips}/>}
+    {tab==="family"&&<FamView gear={gear}/>}
+    {tab==="wish"&&<WishList wishlist={wishlist} setWishlist={setWishlist} gear={gear} setGear={setGear}/>}
+    <div style={{marginTop:40,padding:"16px 0",borderTop:`1px solid ${c.bdr}`,fontSize:10,color:c.fnt}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:8}}>
+        <span>Auto-saves · v10{saveCount>0&&` · ${saveCount} saves this session`}</span>
+        <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+          <BackupRestore gear={gear} trips={trips} wishlist={wishlist} onRestore={handleRestore}/>
+          <button style={{...bG,padding:"2px 10px",fontSize:10}} onClick={()=>{if(confirm("Reset ALL data to defaults? This cannot be undone.")){const fresh=buildDefaultGear();setGear(fresh);setTrips([]);setWishlist([]);}}}>Reset to Defaults</button>
+        </div>
+      </div>
+    </div>
+  </div>;
+}
+
+
+ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(App));
+  </script>
+</body>
+</html>
